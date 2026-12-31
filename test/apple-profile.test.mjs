@@ -104,3 +104,31 @@ test("criterion 4: an invalid clock never lets an expired certificate pass", () 
   assert.notEqual(r.verdict, "pass");
   assert.ok(r.notEvaluated.some((m) => /clock/.test(m)) || r.errors.length);
 });
+
+// Criteria 4 and 5: adversarial fixtures through the Apple wrapper. Core rules must survive the profile unchanged.
+test("criterion 5: missing tests[] identities is never a pass", () => {
+  needCore();
+  const a = good(); delete a.tests; assert.notEqual(run(a).verdict, "pass");
+  const b = good(); b.tests = []; assert.equal(run(b).verdict, "reject");
+});
+test("criterion 5: an automated test run without an exit code is never a pass", () => {
+  needCore();
+  const r = good(); delete r.testRuns[0].exitCode; assert.notEqual(run(r).verdict, "pass");
+  const f = good(); f.testRuns[0].exitCode = 1; assert.equal(run(f).verdict, "reject");
+});
+test("criterion 5: declared signing.status not-evaluated never passes, even with a clean Apple namespace", () => {
+  needCore();
+  const r = good(); r.signing.status = "not-evaluated"; assert.equal(run(r).verdict, "not-evaluated");
+});
+test("criterion 4: signing failed rejects at every stage", () => {
+  needCore();
+  for (const stage of ["internal", "test", "staged", "production"]) {
+    const r = good(); r.stage = stage; r.signing.status = "failed";
+    assert.equal(run(r).verdict, "reject", stage);
+  }
+});
+test("criterion 4: Apple ingested failure at a non-production stage still rejects", () => {
+  needCore();
+  const r = good(); r.stage = "internal"; r.apple.ingested = [{ tool: "codesign", exitCode: 1, output: "App.app: code object is not signed at all" }];
+  assert.equal(run(r).verdict, "reject");
+});
