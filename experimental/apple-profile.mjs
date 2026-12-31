@@ -8,6 +8,8 @@ import { readFileSync } from "node:fs";
 export const NS = "apple";
 const HEX64 = /^[0-9A-Fa-f]{64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/;
+// Date.parse normalises 2027-02-29 to 2027-03-01; check the calendar components round-trip instead.
+const realCalendarDate = (v) => { const [y, m, d] = v.slice(0, 10).split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 // Criterion 1: the pinned core schema must exist and match the pinned sha256 (LF-normalised). Never absent-is-ok.
@@ -67,7 +69,7 @@ export function evaluateNamespace(record, now) {
     if (s.certificateFingerprint !== undefined && !(typeof s.certificateFingerprint === "string" && HEX64.test(s.certificateFingerprint))) errors.push("apple.codeSigning.certificateFingerprint must be a sha256 hex fingerprint");
     for (const f of ["certificateNotAfter", "provisioningProfileNotAfter"]) {
       if (s[f] === undefined) { notEvaluated.push("apple.codeSigning." + f + " absent"); continue; }
-      if (typeof s[f] !== "string" || !DATE.test(s[f]) || Number.isNaN(Date.parse(s[f]))) { errors.push("apple.codeSigning." + f + " must be an ISO date"); continue; }
+      if (typeof s[f] !== "string" || !DATE.test(s[f]) || Number.isNaN(Date.parse(s[f])) || !realCalendarDate(s[f])) { errors.push("apple.codeSigning." + f + " must be an ISO date"); continue; }
       if (!(now instanceof Date) || !Number.isFinite(now.getTime())) notEvaluated.push("apple.codeSigning." + f + " expiry not evaluated: no clock supplied");
       else if (Date.parse(s[f]) <= now.getTime()) errors.push("apple.codeSigning." + f + " is expired");
     }
