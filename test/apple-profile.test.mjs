@@ -132,3 +132,14 @@ test("criterion 4: Apple ingested failure at a non-production stage still reject
   const r = good(); r.stage = "internal"; r.apple.ingested = [{ tool: "codesign", exitCode: 1, output: "App.app: code object is not signed at all" }];
   assert.equal(run(r).verdict, "reject");
 });
+
+test("criterion 4: a nonexistent calendar date in an expiry field is rejected, never silently normalised", () => {
+  needCore();
+  for (const f of ["certificateNotAfter", "provisioningProfileNotAfter"]) for (const d of ["2027-02-29", "2027-04-31", "2027-13-01", "2027-00-10"]) {
+    const r = good(); r.apple.codeSigning[f] = d;
+    const x = run(r, new Date("2027-02-28T12:00:00Z"));
+    assert.equal(x.verdict, "reject", f + " " + d);
+  }
+  const ok = good(); ok.apple.codeSigning.certificateNotAfter = "2028-02-29"; // leap day is real
+  assert.equal(run(ok).verdict, "pass");
+});
