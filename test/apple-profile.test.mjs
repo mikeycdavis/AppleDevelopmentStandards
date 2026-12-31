@@ -177,3 +177,18 @@ test("criterion 2: recognised storeDistribution fields must be non-blank strings
   const ok = good(); ok.apple.storeDistribution = { testFlightBuild: "42", appStoreVersion: "1.2.0" };
   assert.equal(run(ok).verdict, "pass");
 });
+
+test("criterion 2: provisioningProfileTeamId must be a non-blank string when present", () => {
+  needCore();
+  for (const bad of [null, 12, {}, "", "  "]) {
+    const r = good(); r.apple.codeSigning.provisioningProfileTeamId = bad;
+    assert.equal(run(r).verdict, "reject", JSON.stringify(bad));
+  }
+  const ok = good(); ok.apple.codeSigning.provisioningProfileTeamId = "ABCDE12345";
+  assert.equal(run(ok).verdict, "pass");
+});
+test("criterion 3: codesign requirement or resource failures are failed even with a recorded exit code of 0", () => {
+  for (const extra of ["code failed to satisfy specified code requirement(s)", "code has no resources but signature indicates they must be present", "a/b: resource modified", "file added: x"]) {
+    assert.equal(parseIngested({ tool: "codesign", exitCode: 0, output: "App.app: valid on disk\n" + extra }).status, "failed", extra);
+  }
+});
