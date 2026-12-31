@@ -13,7 +13,10 @@ const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 // Criterion 1: the pinned core schema must exist and match the pinned sha256 (LF-normalised). Never absent-is-ok.
 export function verifyPin(pin, schemaPath) {
   const errors = [];
-  if (!isObj(pin) || typeof pin.schemaSha256LfNormalised !== "string") return { ok: false, errors: ["pin file is malformed"] };
+  if (!isObj(pin)) return { ok: false, errors: ["pin file is malformed"] };
+  const need = { coreVersion: /^\d+\.\d+\.\d+$/, sourceRepository: /^[\w.-]+\/[\w.-]+$/, sourceCommit: /^[0-9a-f]{40}$/, schemaPath: /^\S+$/, schemaSha256LfNormalised: /^[0-9a-f]{64}$/ };
+  for (const [k, re] of Object.entries(need)) if (typeof pin[k] !== "string" || !re.test(pin[k])) errors.push("pin field missing or invalid: " + k);
+  if (errors.length) return { ok: false, errors };
   let text;
   try { text = readFileSync(schemaPath, "utf8"); } catch { return { ok: false, errors: ["pinned core schema file is missing: " + schemaPath] }; }
   const sha = createHash("sha256").update(text.replace(/\r\n/g, "\n")).digest("hex");
@@ -99,5 +102,6 @@ export function loadPin(pinPath, schemaPath) {
   let pin;
   try { pin = JSON.parse(readFileSync(pinPath, "utf8")); }
   catch (e) { return { ok: false, errors: [e && e.code === "ENOENT" ? "pin file is missing: " + String(pinPath) : "pin file is malformed: " + String(pinPath)] }; }
+  if (isObj(pin) && typeof pin.schemaPath === "string" && !String(schemaPath).replace(/\\/g, "/").endsWith(pin.schemaPath)) return { ok: false, errors: ["pin schemaPath does not match the schema file checked: " + pin.schemaPath] };
   return verifyPin(pin, schemaPath);
 }
