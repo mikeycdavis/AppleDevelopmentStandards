@@ -160,3 +160,20 @@ test("criterion 3: codesign text saying not valid is never ok, even with exit co
   }
   assert.equal(parseIngested({ tool: "codesign", exitCode: 0, output: "App.app: valid on disk\nApp.app: satisfies its Designated Requirement" }).status, "ok");
 });
+
+test("criterion 3: notarytool uses the final status, not the first", () => {
+  const o = (t, c = 0) => parseIngested({ tool: "notarytool", exitCode: c, output: t }).status;
+  assert.equal(o("status: In Progress\nstatus: Accepted"), "ok");
+  assert.equal(o("status: In Progress\nstatus: Invalid"), "failed");
+  assert.equal(o("status: Accepted\nstatus: Invalid"), "failed");
+  assert.equal(o("status: Accepted\nstatus: In Progress"), "not-evaluated");
+});
+test("criterion 2: recognised storeDistribution fields must be non-blank strings when present", () => {
+  needCore();
+  for (const bad of [{ testFlightBuild: [] }, { appStoreVersion: false }, { testFlightBuild: "" }, { appStoreVersion: 12 }]) {
+    const r = good(); r.apple.storeDistribution = bad;
+    assert.equal(run(r).verdict, "reject", JSON.stringify(bad));
+  }
+  const ok = good(); ok.apple.storeDistribution = { testFlightBuild: "42", appStoreVersion: "1.2.0" };
+  assert.equal(run(ok).verdict, "pass");
+});
