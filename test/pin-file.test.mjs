@@ -41,3 +41,19 @@ test("criterion 1: a pin missing required fields or pointing at another path fai
     assert.equal(loadPin(p, schemaPath).ok, false, name);
   }
 });
+
+import { execFileSync } from "node:child_process";
+import { verifyCoreCheckout } from "../experimental/apple-profile.mjs";
+const pinObj = () => JSON.parse(readFileSync(pinPath, "utf8"));
+test("criterion 1: the core checkout must be at the pinned commit with a clean evaluator", () => {
+  const coreDir = resolve(process.env.SWT_CORE_DIR ?? "../SoftwareTestingStandards");
+  assert.equal(verifyCoreCheckout(coreDir, pinObj()).ok, true);
+  assert.equal(verifyCoreCheckout(join(mkdtempSync(join(tmpdir(), "apl-nogit-")), "x"), pinObj()).ok, false);
+  const d = mkdtempSync(join(tmpdir(), "apl-fakecore-"));
+  const g = (...a) => execFileSync("git", a, { cwd: d, stdio: "pipe" });
+  g("init", "-q"); g("config", "user.email", "t@example.invalid"); g("config", "user.name", "t");
+  writeFileSync(join(d, "f.txt"), "x"); g("add", "."); g("commit", "-qm", "x");
+  const r = verifyCoreCheckout(d, pinObj());
+  assert.equal(r.ok, false);
+  assert.match(r.errors[0], /pinned commit/);
+});
