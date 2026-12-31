@@ -143,3 +143,13 @@ test("criterion 4: a nonexistent calendar date in an expiry field is rejected, n
   const ok = good(); ok.apple.codeSigning.certificateNotAfter = "2028-02-29"; // leap day is real
   assert.equal(run(ok).verdict, "pass");
 });
+
+test("criterion 5: only a core pass can yield pass; any other core verdict or a malformed core result never passes", () => {
+  const rec = good();
+  const stub = (c) => evaluateProfile(rec, () => c, NOW);
+  assert.notEqual(stub({ verdict: "not-evaluated", errors: [], notEvaluated: [] }).verdict, "pass");
+  assert.notEqual(stub({ verdict: "maybe", errors: [], notEvaluated: [] }).verdict, "pass");
+  assert.notEqual(stub({ verdict: undefined, errors: [], notEvaluated: [] }).verdict, "pass");
+  assert.notEqual(stub({ verdict: "pass" }).verdict, "pass"); // malformed: no errors/notEvaluated arrays
+  assert.equal(stub({ verdict: "pass", errors: [], notEvaluated: [] }).verdict, "pass");
+});
