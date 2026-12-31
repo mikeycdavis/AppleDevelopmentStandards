@@ -39,7 +39,7 @@ export function parseIngested(e) {
     return /\*\* ARCHIVE SUCCEEDED \*\*/.test(out) ? { status: "ok" } : { status: "not-evaluated", why: "xcodebuild output not recognised" };
   }
   if (e.tool === "notarytool") {
-    const m = /status:\s*(\w[\w ]*)/i.exec(out);
+    const m = [...out.matchAll(/status:\s*(\w[\w ]*)/gi)].pop(); // the final status wins
     const s = m && m[1].trim().toLowerCase();
     if (s === "accepted" && e.exitCode === 0) return { status: "ok" };
     if (s === "invalid" || s === "rejected" || e.exitCode !== 0) return { status: "failed" };
@@ -74,7 +74,7 @@ export function evaluateNamespace(record, now) {
       else if (Date.parse(s[f]) <= now.getTime()) errors.push("apple.codeSigning." + f + " is expired");
     }
   }
-  if (p.storeDistribution !== undefined) { if (!isObj(p.storeDistribution)) errors.push("apple.storeDistribution must be an object"); else unknownKeys(p.storeDistribution, KEYS.storeDistribution, "apple.storeDistribution", errors); }
+  if (p.storeDistribution !== undefined) { if (!isObj(p.storeDistribution)) errors.push("apple.storeDistribution must be an object"); else { unknownKeys(p.storeDistribution, KEYS.storeDistribution, "apple.storeDistribution", errors); for (const k of KEYS.storeDistribution) if (p.storeDistribution[k] !== undefined && (typeof p.storeDistribution[k] !== "string" || !p.storeDistribution[k].trim())) errors.push("apple.storeDistribution." + k + " must be a non-blank string"); } }
   if (p.ingested === undefined) notEvaluated.push("apple.ingested absent");
   else if (!Array.isArray(p.ingested)) errors.push("apple.ingested must be an array");
   else if (p.ingested.length === 0) notEvaluated.push("apple.ingested is empty: no tool output supplied");
