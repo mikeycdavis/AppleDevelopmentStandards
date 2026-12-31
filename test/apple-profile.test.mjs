@@ -93,3 +93,14 @@ test("a hostile record is not read by the profile: accessors are never invoked",
   Object.defineProperty(r.apple, "codeSigning", { enumerable: true, get() { calls++; return {}; } });
   assert.equal(run(r).verdict, "reject"); assert.equal(calls, 0);
 });
+
+test("criterion 4: an empty ingested array is absent evidence, never a pass", () => {
+  const b = good(); b.apple.ingested = [];
+  assert.equal(run(b).verdict, "not-evaluated");
+});
+test("criterion 4: an invalid clock never lets an expired certificate pass", () => {
+  const b = good(); b.apple.codeSigning.certificateNotAfter = "2020-01-01";
+  const r = run(b, new Date("invalid"));
+  assert.notEqual(r.verdict, "pass");
+  assert.ok(r.notEvaluated.some((m) => /clock/.test(m)) || r.errors.length);
+});
