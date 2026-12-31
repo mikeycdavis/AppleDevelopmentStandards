@@ -4,6 +4,7 @@
 // validated by fixture evidence only; real tool-output validation is outstanding and tracked separately.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
 export const NS = "apple";
 const HEX64 = /^[0-9A-Fa-f]{64}$/;
@@ -109,4 +110,16 @@ export function loadPin(pinPath, schemaPath) {
   catch (e) { return { ok: false, errors: [e && e.code === "ENOENT" ? "pin file is missing: " + String(pinPath) : "pin file is malformed: " + String(pinPath)] }; }
   if (isObj(pin) && typeof pin.schemaPath === "string" && !String(schemaPath).replace(/\\/g, "/").endsWith(pin.schemaPath)) return { ok: false, errors: ["pin schemaPath does not match the schema file checked: " + pin.schemaPath] };
   return verifyPin(pin, schemaPath);
+}
+
+// Criterion 1: the schema hash does not pin evaluator behaviour. The core checkout must be at the pinned commit with an unmodified evaluator and schemas.
+export function verifyCoreCheckout(coreDir, pin) {
+  const git = (...a) => execFileSync("git", ["-C", String(coreDir), ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    const head = git("rev-parse", "HEAD");
+    if (!isObj(pin) || head !== pin.sourceCommit) return { ok: false, errors: ["core checkout is not at the pinned commit: " + head] };
+    const dirty = git("status", "--porcelain", "--", "experimental", "schemas");
+    if (dirty) return { ok: false, errors: ["core evaluator or schemas differ from the pinned commit"] };
+    return { ok: true, errors: [] };
+  } catch { return { ok: false, errors: ["core checkout could not be verified as a git checkout: " + String(coreDir)] }; }
 }

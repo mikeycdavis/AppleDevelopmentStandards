@@ -4,13 +4,14 @@ import { readFileSync, writeFileSync, mkdtempSync, readdirSync, statSync } from 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { verifyPin, parseIngested, evaluateProfile, evaluateNamespace } from "../experimental/apple-profile.mjs";
+import { verifyCoreCheckout, verifyPin, parseIngested, evaluateProfile, evaluateNamespace } from "../experimental/apple-profile.mjs";
 
 const pin = JSON.parse(readFileSync(new URL("../profile/core-pin.json", import.meta.url), "utf8"));
 // The pinned core checkout is required by the core-dependent tests. Absence fails loudly; it never skips.
 const CORE_DIR = resolve(process.env.SWT_CORE_DIR ?? fileURLToPath(new URL("../../SoftwareTestingStandards", import.meta.url)));
 const schemaPath = join(CORE_DIR, pin.schemaPath);
-const needCore = () => assert.ok(verifyPin(pin, schemaPath).ok, "pinned SoftwareTestingStandards core checkout not found or schema hash differs; set SWT_CORE_DIR");
+const coreOk = verifyCoreCheckout(CORE_DIR, pin);
+const needCore = () => { assert.ok(verifyPin(pin, schemaPath).ok, "pinned SoftwareTestingStandards core checkout not found or schema hash differs; set SWT_CORE_DIR"); assert.ok(coreOk.ok, "core evaluator checkout is not the pinned revision: " + coreOk.errors.join("; ")); };
 const { evaluate } = await import(pathToFileURL(join(CORE_DIR, "experimental/check-release-evidence.mjs")).href).catch(() => ({ evaluate: () => { throw new Error("core checker unavailable; set SWT_CORE_DIR"); } }));
 const NOW = new Date("2026-11-23T00:00:00Z");
 const FP = "a".repeat(64);
