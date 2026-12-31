@@ -153,3 +153,10 @@ test("criterion 5: only a core pass can yield pass; any other core verdict or a 
   assert.notEqual(stub({ verdict: "pass" }).verdict, "pass"); // malformed: no errors/notEvaluated arrays
   assert.equal(stub({ verdict: "pass", errors: [], notEvaluated: [] }).verdict, "pass");
 });
+
+test("criterion 3: codesign text saying not valid is never ok, even with exit code 0", () => {
+  for (const output of ["App.app: not valid on disk", "App.app: invalid on disk", "App.app: does not satisfy its Designated Requirement", "App.app: NOT VALID ON DISK\nApp.app: satisfies its Designated Requirement"]) {
+    assert.notEqual(parseIngested({ tool: "codesign", exitCode: 0, output }).status, "ok", output);
+  }
+  assert.equal(parseIngested({ tool: "codesign", exitCode: 0, output: "App.app: valid on disk\nApp.app: satisfies its Designated Requirement" }).status, "ok");
+});
