@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadPin } from "../experimental/apple-profile.mjs";
@@ -23,4 +23,21 @@ test("criterion 1: an unparseable pin file fails the check", () => {
 });
 test("criterion 1: the committed pin file verifies against the pinned core schema", () => {
   assert.equal(loadPin(pinPath, schemaPath).ok, true);
+});
+test("criterion 1: a pin missing required fields or pointing at another path fails", () => {
+  const dir = mkdtempSync(join(tmpdir(), "apl-pinfile-"));
+  const good = JSON.parse(readFileSync(pinPath, "utf8"));
+  const cases = {
+    "hash only": { schemaSha256LfNormalised: good.schemaSha256LfNormalised },
+    "no sourceCommit": { ...good, sourceCommit: undefined },
+    "short sourceCommit": { ...good, sourceCommit: "67f0783" },
+    "no coreVersion": { ...good, coreVersion: undefined },
+    "other schemaPath": { ...good, schemaPath: "schemas/other.schema.json" },
+    "empty object": {},
+    "array": [],
+  };
+  for (const [name, pin] of Object.entries(cases)) {
+    const p = join(dir, name.replace(/ /g, "_") + ".json"); writeFileSync(p, JSON.stringify(pin));
+    assert.equal(loadPin(p, schemaPath).ok, false, name);
+  }
 });
