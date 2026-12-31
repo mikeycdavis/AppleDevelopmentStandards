@@ -92,11 +92,12 @@ export function evaluateNamespace(record, now) {
 // can only make the outcome stricter; a core reject or not-evaluated is never upgraded.
 export function evaluateProfile(record, coreEvaluate, now) {
   const core = coreEvaluate(record);
+  if (!isObj(core) || !Array.isArray(core.errors) || !Array.isArray(core.notEvaluated)) return { verdict: "not-evaluated", errors: [], notEvaluated: ["core evaluator returned a malformed result"] };
   if (core.verdict === "reject") return core; // never read a record the core refused (it may be hostile, e.g. accessors)
   const own = evaluateNamespace(record && typeof record === "object" ? record : {}, now);
   const errors = [...core.errors, ...own.errors.map((e) => "apple: " + e)];
   const notEvaluated = [...core.notEvaluated, ...own.notEvaluated.map((e) => "apple: " + e)];
-  const verdict = errors.length ? "reject" : notEvaluated.length ? "not-evaluated" : "pass";
+  const verdict = errors.length ? "reject" : notEvaluated.length || core.verdict !== "pass" ? "not-evaluated" : "pass";
   return { verdict, errors, notEvaluated };
 }
 
