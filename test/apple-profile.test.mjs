@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdtempSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { pathToFileURL, fileURLToPath } from "node:url";
 import { verifyPin, parseIngested, evaluateProfile, evaluateNamespace } from "../experimental/apple-profile.mjs";
 
 const pin = JSON.parse(readFileSync(new URL("../profile/core-pin.json", import.meta.url), "utf8"));
 // The pinned core checkout is required by the core-dependent tests. Absence fails loudly; it never skips.
-const CORE_DIR = resolve(process.env.SWT_CORE_DIR ?? new URL("../../SoftwareTestingStandards", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+const CORE_DIR = resolve(process.env.SWT_CORE_DIR ?? fileURLToPath(new URL("../../SoftwareTestingStandards", import.meta.url)));
 const schemaPath = join(CORE_DIR, pin.schemaPath);
 const needCore = () => assert.ok(verifyPin(pin, schemaPath).ok, "pinned SoftwareTestingStandards core checkout not found or schema hash differs; set SWT_CORE_DIR");
 const { evaluate } = await import(pathToFileURL(join(CORE_DIR, "experimental/check-release-evidence.mjs")).href).catch(() => ({ evaluate: () => { throw new Error("core checker unavailable; set SWT_CORE_DIR"); } }));
@@ -38,7 +38,7 @@ test("criterion 1: the pinned schema matches; a missing file or a differing hash
 });
 test("criterion 1: this repository holds no copy of the core schema", () => {
   const walk = (d) => readdirSync(d).flatMap((n) => { if (n === ".git" || n === "node_modules") return []; const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-  assert.deepEqual(walk(resolve(new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"))).filter((p) => /release-evidence\.core.*schema/.test(p)), []);
+  assert.deepEqual(walk(resolve(fileURLToPath(new URL("..", import.meta.url)))).filter((p) => /release-evidence\.core.*schema/.test(p)), []);
 });
 test("a valid record passes; the profile only adds fields", () => { needCore(); assert.equal(run(good()).verdict, "pass"); });
 test("criterion 2: a profile field that redefines a core field is rejected", () => {

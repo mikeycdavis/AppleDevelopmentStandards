@@ -31,7 +31,7 @@ export function parseIngested(e) {
   if (!isObj(e) || typeof e.output !== "string" || !Number.isInteger(e.exitCode)) return { status: "not-evaluated", why: "ingested entry needs tool, integer exitCode and string output" };
   const out = e.output;
   if (e.tool === "codesign") {
-    if (e.exitCode !== 0 || /not signed at all|invalid signature|a sealed resource is missing or invalid|code object is not signed|not valid on disk|invalid on disk|does not satisfy/i.test(out)) return { status: "failed" };
+    if (e.exitCode !== 0 || /not signed at all|invalid signature|a sealed resource is missing or invalid|code object is not signed|not valid on disk|invalid on disk|does not satisfy|failed to satisfy|no resources but|resource (added|modified|deleted)|file (added|modified|deleted)/i.test(out)) return { status: "failed" };
     return /valid on disk|satisfies its Designated Requirement/i.test(out) ? { status: "ok" } : { status: "not-evaluated", why: "codesign output not recognised" };
   }
   if (e.tool === "xcodebuild-archive") {
@@ -66,6 +66,7 @@ export function evaluateNamespace(record, now) {
   else {
     unknownKeys(s, KEYS.codeSigning, "apple.codeSigning", errors);
     if (!SIGNING.mode.includes(s.mode)) errors.push("apple.codeSigning.mode must be automatic or manual");
+    if (s.provisioningProfileTeamId !== undefined && !(typeof s.provisioningProfileTeamId === "string" && s.provisioningProfileTeamId.trim())) errors.push("apple.codeSigning.provisioningProfileTeamId must be a non-blank string");
     if (s.certificateFingerprint !== undefined && !(typeof s.certificateFingerprint === "string" && HEX64.test(s.certificateFingerprint))) errors.push("apple.codeSigning.certificateFingerprint must be a sha256 hex fingerprint");
     for (const f of ["certificateNotAfter", "provisioningProfileNotAfter"]) {
       if (s[f] === undefined) { notEvaluated.push("apple.codeSigning." + f + " absent"); continue; }
