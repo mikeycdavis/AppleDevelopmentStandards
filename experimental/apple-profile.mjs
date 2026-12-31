@@ -68,13 +68,14 @@ export function evaluateNamespace(record, now) {
     for (const f of ["certificateNotAfter", "provisioningProfileNotAfter"]) {
       if (s[f] === undefined) { notEvaluated.push("apple.codeSigning." + f + " absent"); continue; }
       if (typeof s[f] !== "string" || !DATE.test(s[f]) || Number.isNaN(Date.parse(s[f]))) { errors.push("apple.codeSigning." + f + " must be an ISO date"); continue; }
-      if (!(now instanceof Date)) notEvaluated.push("apple.codeSigning." + f + " expiry not evaluated: no clock supplied");
+      if (!(now instanceof Date) || !Number.isFinite(now.getTime())) notEvaluated.push("apple.codeSigning." + f + " expiry not evaluated: no clock supplied");
       else if (Date.parse(s[f]) <= now.getTime()) errors.push("apple.codeSigning." + f + " is expired");
     }
   }
   if (p.storeDistribution !== undefined) { if (!isObj(p.storeDistribution)) errors.push("apple.storeDistribution must be an object"); else unknownKeys(p.storeDistribution, KEYS.storeDistribution, "apple.storeDistribution", errors); }
   if (p.ingested === undefined) notEvaluated.push("apple.ingested absent");
   else if (!Array.isArray(p.ingested)) errors.push("apple.ingested must be an array");
+  else if (p.ingested.length === 0) notEvaluated.push("apple.ingested is empty: no tool output supplied");
   else for (const [i, e] of p.ingested.entries()) {
     if (isObj(e)) unknownKeys(e, KEYS.entry, "apple.ingested[" + i + "]", errors);
     const r = parseIngested(e);
