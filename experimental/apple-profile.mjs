@@ -93,3 +93,11 @@ export function evaluateProfile(record, coreEvaluate, now) {
   const verdict = errors.length ? "reject" : notEvaluated.length ? "not-evaluated" : "pass";
   return { verdict, errors, notEvaluated };
 }
+
+// Criterion 1: load the pin file itself. A missing or unparseable pin file is a failure, never a pass and never a throw.
+export function loadPin(pinPath, schemaPath) {
+  let pin;
+  try { pin = JSON.parse(readFileSync(pinPath, "utf8")); }
+  catch (e) { return { ok: false, errors: [e && e.code === "ENOENT" ? "pin file is missing: " + String(pinPath) : "pin file is malformed: " + String(pinPath)] }; }
+  return verifyPin(pin, schemaPath);
+}
